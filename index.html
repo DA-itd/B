@@ -22,7 +22,6 @@
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
     * { box-sizing: border-box; }
     body { font-family:'DM Sans','Inter',sans-serif; background:#f8f4ec; min-height:100vh; margin:0; -webkit-font-smoothing:antialiased; }
-    #googleSignInDiv { min-height:44px; width:100%; }
     .countdown-box { 
       background: #1B396A; 
       color: #fff; 
@@ -53,7 +52,6 @@
   
   <script crossorigin src="https://unpkg.com/react@18.2.0/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
   
   <script>
     tailwind.config = {
@@ -73,7 +71,6 @@
     // ============================================================
     // 1. CONFIGURACIÓN
     // ============================================================
-    const GOOGLE_CLIENT_ID = "916349562772-n5pib46levgf06pagh80hanbmdb6cg2c.apps.googleusercontent.com";
     
     // Logo oficial institucional del Instituto Tecnológico de Durango (GitHub público / local)
     const LOGO_URL = "https://raw.githubusercontent.com/DA-itd/web/main/logo_itdurango.png";
@@ -277,14 +274,12 @@
     // 7. COMPONENTE LOGIN
     // ============================================================
     const Login = ({ onLogin }) => {
-      const [error, setError] = useState('');
       const [showModal, setShowModal] = useState(false);
       const [adminPass, setAdminPass] = useState('');
       const [adminError, setAdminError] = useState('');
       const [constActivada, setConstActivada] = useState(() => {
         try { return localStorage.getItem('constActivada') === 'true'; } catch(e) { return false; }
       });
-      const googleInitialized = useRef(false);
       const countdown = useCountdown(FECHA_APERTURA);
       const estaActiva = constActivada || countdown.abierto;
       
@@ -311,38 +306,6 @@
         setAdminPass('');
         setAdminError('');
       };
-      
-      const handleCredentialResponse = (response) => {
-        const payload = decodeJwtResponse(response.credential);
-        if (!payload || !payload.email) { setError('No se pudo verificar la identidad.'); return; }
-        const email = payload.email.toLowerCase();
-        const isAdmin = ADMIN_EMAILS.includes(email);
-        onLogin({ email, name: payload.name, picture: payload.picture, isAdmin });
-      };
-      
-      useEffect(() => {
-        let attempts = 0;
-        const renderGoogleButton = () => {
-          if (googleInitialized.current || !window.google) {
-            if (attempts < 10) { attempts++; setTimeout(renderGoogleButton, 400); }
-            return;
-          }
-          const container = document.getElementById("googleSignInDiv");
-          if (!container) {
-            if (attempts < 10) { attempts++; setTimeout(renderGoogleButton, 300); }
-            return;
-          }
-          if (container.hasChildNodes()) { googleInitialized.current = true; return; }
-          try {
-            window.google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: handleCredentialResponse });
-            window.google.accounts.id.renderButton(container, { theme: "outline", size: "large", width: "100%", text: "continue_with" });
-            googleInitialized.current = true;
-          } catch(err) {
-            if (attempts < 10) { attempts++; setTimeout(renderGoogleButton, 500); }
-          }
-        };
-        renderGoogleButton();
-      }, []);
       
       const S = {
         page: { minHeight: '100vh', background: 'linear-gradient(150deg, #f8f4ec 0%, #efe7d5 45%, #e8f0f8 100%)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem 1rem', fontFamily: "'DM Sans','Inter',sans-serif", position: 'relative', overflow: 'hidden' },
@@ -412,27 +375,7 @@
         
         // Grid
         h('div', { style: S.grid },
-          // Tarjeta 1 - Mis Constancias (Google Sign-In)
-          h('div', { style: S.card('rgba(107,26,42,.12)') },
-            h('div', { style: S.stripe('linear-gradient(90deg,#3D0A14 0%,#6B1A2A 28%,#C49A35 50%,#6B1A2A 72%,#3D0A14 100%)') }),
-            h('div', { style: S.cardBody },
-              h('div', { style: { display: 'flex', alignItems: 'center', gap: '.85rem', marginBottom: '.2rem' } },
-                h('div', { style: S.iconWrap('linear-gradient(135deg,#3D0A14,#922438)', '0 3px 14px rgba(107,26,42,.28)') }, h(FileTextIcon, { size: 21, color: '#F5E4A8' })),
-                h('div', null,
-                  h('div', { style: S.cardTitle }, 'Mis Constancias del 2025 y Enero 2026'),
-                  h('div', { style: S.cardSub }, 'Descarga tus documentos')
-                )
-              ),
-              h('p', { style: S.desc }, 'Inicia sesión con tu cuenta ', h('strong', { style: { color: '#1B396A' } }, '@itdurango.edu.mx'), ' para ver y descargar tus constancias.'),
-              h('div', { style: { flex: 1, display: 'flex', flexDirection: 'column', gap: '.6rem' } },
-                h('div', { id: 'googleSignInDiv', style: { width: '100%', minHeight: 44 } }),
-                error && h('div', { style: { display: 'flex', alignItems: 'center', gap: '.5rem', padding: '.7rem .9rem', background: '#fef2f2', border: '1.5px solid rgba(220,80,80,.18)', borderRadius: 10, fontSize: '.78rem', color: '#7A1E1E' } }, h(AlertIcon, { size: 14 }), ' ', error),
-                h('div', { style: S.authNote }, h(LockIcon, { size: 11 }), ' Autenticación segura con Google')
-              )
-            )
-          ),
-          
-          // Tarjeta 2 - Acceso por usuario institucional (SIN ERROR 404)
+          // Tarjeta - Acceso por usuario institucional (SIN ERROR 404)
           h('div', { style: { ...S.card('rgba(26,58,92,.1)'), opacity: estaActiva ? 1 : 0.65 } },
             h('div', { style: S.stripe(estaActiva ? 'linear-gradient(90deg,#1B396A 0%,#2B5580 35%,#C49A35 55%,#2B5580 75%,#1B396A 100%)' : 'linear-gradient(90deg,#999 0%,#bbb 50%,#999 100%)') }),
             h('div', { style: S.cardBody },
@@ -442,7 +385,7 @@
                 ),
                 h('div', null,
                   h('div', { style: S.cardTitle }, 'Generar / Ver Mis Constancias'),
-                  h('div', { style: { ...S.cardSub, fontWeight: 700, color: '#1B396A' } }, 'Cursos 2024, 2025 y 2026')
+                  h('div', { style: { ...S.cardSub, fontWeight: 700, color: '#1B396A' } }, 'Cursos 2024, 2025 y solo Enero 2026')
                 )
               ),
               h('p', { style: S.desc }, 'Ingresa tu usuario institucional para consultar y descargar directamente todas tus constancias acreditadas.'),
@@ -496,8 +439,8 @@
                   h('div', { style: S.cardSub }, 'Uso Interno')
                 )
               ),
-              h('p', { style: S.desc }, 'Genera constancias y reconocimientos personalizados con la plantilla oficial ITD. Ingresa nombres manualmente o carga un Excel. Incluye QR de verificación.'),
-              h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '.5rem', padding: '.85rem 1rem', borderRadius: 12, background: 'linear-gradient(135deg,#3D0A14,#922438)', color: '#F5E4A8', fontWeight: 700, fontSize: '.84rem', boxShadow: '0 4px 18px rgba(107,26,42,.30)' } }, '📜 Acceder')
+              h('p', { style: S.desc }, 'Uso interno para generar constancia y reconocimiento de Desarrollo Académico'),
+              h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '.5rem', padding: '.85rem 1rem', borderRadius: 12, background: 'linear-gradient(135deg,#3D0A14,#922438)', color: '#F5E4A8', fontWeight: 700, fontSize: '.84rem', boxShadow: '0 4px 18px rgba(107,26,42,.30)', marginTop: 'auto' } }, '📜 Acceder')
             )
           )
         ),
